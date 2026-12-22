@@ -268,22 +268,32 @@
       const bubble = document.createElement("div");
       bubble.className = "bubble";
       if (role === "assistant") {
-        const re = /\[([A-Z]{3}[1-9])\]/g;
-        let last = 0, m;
-        while ((m = re.exec(text)) !== null) {
-          const part = text.slice(last, m.index).trim();
-          if (part) bubble.append(part + "\n");
-          const img = document.createElement("img");
-          img.className = "inline-expr";
-          img.src = imgUrl(m[1]);
-          img.alt = m[1];
-          bubble.appendChild(img);
-          last = re.lastIndex;
-        }
-        const tail = text.slice(last).trim();
-        if (tail) bubble.append(tail);
-      } else {
-        bubble.textContent = text;
+      const fallbackChar = (code || currentChar || "MKA").slice(0, 3);
+      const normalized = text.replace(
+        /\[([A-Z]{3})?상황코드:\s*([1-9])\]/g,
+        (_, ch, num) => `[${ch || fallbackChar}${num}]`
+      );
+      const re = /\[([A-Z]{3}[1-9])\]/g;
+      let last = 0, m, lastCode = "";
+      while ((m = re.exec(normalized)) !== null) {
+        const part = normalized.slice(last, m.index).trim();
+        if (part) bubble.append(part + "\n");
+        const img = document.createElement("img");
+        img.className = "inline-expr";
+        img.src = imgUrl(m[1]);
+        img.alt = m[1];
+        bubble.appendChild(img);
+        lastCode = m[1];
+        last = re.lastIndex;
+      }
+      const tail = normalized.slice(last).trim();
+      if (tail) bubble.append(tail);
+      if (lastCode) {
+        setPortrait(lastCode.slice(0, 3), lastCode.slice(3));
+      }
+    } else {
+      bubble.textContent = text;
+    }
       }
       row.appendChild(bubble);
       messagesEl.appendChild(row);
