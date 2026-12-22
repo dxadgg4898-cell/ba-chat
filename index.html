@@ -268,38 +268,36 @@
       const bubble = document.createElement("div");
       bubble.className = "bubble";
       if (role === "assistant") {
-      const fallbackChar = (code || "MKA").slice(0, 3);
-      const cleaned = String(text || "")
-        .replace(/\[(?:[A-Z]{3})?상황코드:\s*([1-9])\]/g, `[${fallbackChar}$1]`)
-        .replace(/상황코드:\s*/g, "");
-      const re = /\[([A-Z]{3}[1-9])\]/g;
-      let last = 0, m, lastCode = "";
-      while ((m = re.exec(cleaned)) !== null) {
-        const part = cleaned.slice(last, m.index).trim();
-        if (part) bubble.append(part + "\n");
-        const img = document.createElement("img");
-        img.className = "inline-expr";
-        img.src = imgUrl(m[1]);
-        img.alt = m[1];
-        img.onerror = () => { img.style.display = "none"; };
-        bubble.appendChild(img);
-        lastCode = m[1];
-        last = re.lastIndex;
-      }
-      const tail = cleaned.slice(last).trim();
-      if (tail) bubble.append(tail);
-      if (lastCode) {
-        setPortrait(lastCode.slice(0, 3), lastCode.slice(3));
-      }
-    } else {
-      bubble.textContent = text;
-    }
+        const fallbackChar = (code || "MKA").slice(0, 3);
+        const cleaned = String(text || "")
+          .replace(/\[(?:[A-Z]{3})?상황코드:\s*([1-9])\]/g, `[${fallbackChar}$1]`)
+          .replace(/상황코드:\s*/g, "");
+        const re = /\[([A-Z]{3}[1-9])\]/g;
+        let last = 0, m, lastCode = "";
+        while ((m = re.exec(cleaned)) !== null) {
+          const part = cleaned.slice(last, m.index).trim();
+          if (part) bubble.append(part + "\n");
+          const img = document.createElement("img");
+          img.className = "inline-expr";
+          img.src = imgUrl(m[1]);
+          img.alt = m[1];
+          img.onerror = () => { img.style.display = "none"; };
+          bubble.appendChild(img);
+          lastCode = m[1];
+          last = re.lastIndex;
+        }
+        const tail = cleaned.slice(last).trim();
+        if (tail) bubble.append(tail);
+        if (lastCode) {
+          setPortrait(lastCode.slice(0, 3), lastCode.slice(3));
+        }
+      } else {
+        bubble.textContent = text;
       }
       row.appendChild(bubble);
       messagesEl.appendChild(row);
       messagesEl.scrollTop = messagesEl.scrollHeight;
     }
-
     function loadCharacterChat(code) {
       setPortrait(code, "2");
       messagesEl.innerHTML = "";
