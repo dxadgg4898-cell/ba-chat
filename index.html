@@ -399,7 +399,7 @@
       encounterStatus.textContent = `${currentEncounter.label} (${members.join(", ")})`;
     }
 
-   regionSelect.onchange = () => { populateLocations(regionSelect.value); rollEncounter(); };
+    regionSelect.onchange = () => { populateLocations(regionSelect.value); rollEncounter(); };
     locationSelect.onchange = rollEncounter;
     document.getElementById("rerollEncounterBtn").onclick = rollEncounter;
     populateLocations("schale_du");
@@ -475,7 +475,7 @@
       if (role === "user") {
         bubble.textContent = text;
       } else if (!tryRenderSubUi(text, bubble)) {
-      const norm = String(text || "").replace(/\uFFFC/g, "★");
+        const norm = String(text || "").replace(/\uFFFC/g, "★");
         const lines = norm.split("\n").map(l => l.trim()).filter(Boolean);
         let pendingImgCode = null;
 
@@ -496,7 +496,6 @@
 
           if (mdImg || tagImg) {
             if (pendingImgCode) flushImg(pendingImgCode);
-            }
             pendingImgCode = (mdImg || tagImg)[1];
             continue;
           }
@@ -535,7 +534,7 @@
         }
 
         if (pendingImgCode) flushImg(pendingImgCode);
-          
+      }
 
       row.appendChild(bubble);
       messagesEl.appendChild(row);
