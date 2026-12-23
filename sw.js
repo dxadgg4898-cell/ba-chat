@@ -1,4 +1,4 @@
-const CACHE_NAME = "ba-chat-v14";
+const CACHE_NAME = "ba-chat-v15";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
