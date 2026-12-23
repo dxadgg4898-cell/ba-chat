@@ -329,21 +329,18 @@ const cleaned = String(text || "")
           };
           bubble.prepend(fallbackImg);
         }
-        if (tail) bubble.append(tail);
-          lastCode = m[1];
-          last = re.lastIndex;
-        }
         const tail = cleaned.slice(last).trim();
         if (tail) bubble.append(tail);
         if (lastCode) {
           setPortrait(lastCode.slice(0, 3), lastCode.slice(3));
-        }
-      } else {
-        bubble.textContent = text;
       }
+        } else {
+        bubble.textContent = text;
+        }
       row.appendChild(bubble);
       messagesEl.appendChild(row);
       messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
     }
     function loadCharacterChat(code) {
       setPortrait(code, "2");
