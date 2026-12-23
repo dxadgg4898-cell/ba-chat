@@ -399,4 +399,265 @@
       encounterStatus.textContent = `${currentEncounter.label} (${members.join(", ")})`;
     }
 
-    regionSelect
+   regionSelect.onchange = () => { populateLocations(regionSelect.value); rollEncounter(); };
+    locationSelect.onchange = rollEncounter;
+    document.getElementById("rerollEncounterBtn").onclick = rollEncounter;
+    populateLocations("schale_du");
+    rollEncounter();
+
+    function setPortrait(charCode, expr) {
+      currentChar = charCode;
+      currentExpr = String(expr || "1");
+      charSelect.value = charCode;
+      localStorage.setItem("ba_last_char", charCode);
+      const full = charCode === "ARN" && currentExpr === "1" && !livePortrait.dataset.custom
+        ? "Z1"
+        : `${charCode}${currentExpr}`;
+      livePortrait.src = imgUrl(full);
+      attachImgFallback(livePortrait, charCode, "1");
+      liveCodeLabel.textContent = full;
+    }
+
+    function selectLorebooks(contextText) {
+      const low = (contextText || "").toLowerCase();
+      return LOREBOOK_ENTRIES
+        .filter(e => e.keys.some(k => low.includes(k.toLowerCase())))
+        .slice(0, 4)
+        .map(e => e.text)
+        .join("\n");
+    }
+
+    function tryRenderSubUi(text, bubble) {
+      const norm = text.replace(/\uFFFC/g, "★");
+      if (/^\|번호\|작성자\|제목\|추천\|/m.test(norm) || /^\|\*제목\|/m.test(norm)) {
+        const rows = norm.split("\n").filter(l => l.trim().startsWith("|")).map(l =>
+          l.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim())
+        );
+        const wrap = document.createElement("div");
+        wrap.className = "ba-subui";
+        const bodyRows = rows.slice(1).filter(r => !r.every(c => /^:?-{2,}:?$/.test(c)));
+        wrap.innerHTML = `<div class="ba-subui-badge">싱글벙글 키보토스 게시판</div><table><thead><tr>${
+          rows[0].map(h => `<th>${escapeHtml(h)}</th>`).join("")
+        }</tr></thead><tbody>${
+          bodyRows.map(r => `<tr>${r.map(c => `<td>${escapeHtml(c)}</td>`).join("")}</tr>`).join("")
+        }</tbody></table>`;
+        bubble.appendChild(wrap);
+        return true;
+      }
+      if (norm.includes("MMT.webp") && /\*\*[^*]+\*\*:\s*/.test(norm)) {
+        const wrap = document.createElement("div");
+        wrap.className = "ba-subui";
+        const msgs = [...norm.matchAll(/\*\*([^*]+)\*\*:\s*([^\n]+)/g)];
+        wrap.innerHTML = `<div class="ba-subui-badge">Momotalk</div>` + msgs.map(m =>
+          `<div class="mmt-bubble"><span class="mmt-name">${escapeHtml(m[1])}</span><span>${escapeHtml(m[2])}</span></div>`
+        ).join("");
+        bubble.appendChild(wrap);
+        return true;
+      }
+      return false;
+    }
+
+    function appendBubble(role, text, code) {
+      const row = document.createElement("div");
+      row.className = `msg ${role}`;
+      if (role === "assistant") {
+        const avatar = document.createElement("img");
+        avatar.className = "avatar";
+        avatar.src = imgUrl(code || "Z1");
+        avatar.alt = code || "ARN";
+        attachImgFallback(avatar, (code || "ARN").slice(0, 3), "1");
+        row.appendChild(avatar);
+      }
+
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+
+      if (role === "user") {
+        bubble.textContent = text;
+      } else if (!tryRenderSubUi(text, bubble)) {
+        const norm = String(text || "").replace(/\uFFFC/g, "★");
+        const imgUrls = [...norm.matchAll(/!\[[^\]]*\]\((https:\/\/itimg\.kr\/52\/BA\/([A-Z0-9]+?)([1-9])\.webp)\)/g)];
+        const tagCodes = [...norm.matchAll(/\[([A-Z]{2,3}[1-9])\]/g)].map(m => m[1]);
+        const renderedCodes = new Set();
+
+        for (const [, url, cCode, emo] of imgUrls) {
+          const img = document.createElement("img");
+          img.className = "inline-expr";
+          img.src = url;
+          img.alt = `${cCode}${emo}`;
+          attachImgFallback(img, cCode, "1");
+          bubble.appendChild(img);
+          renderedCodes.add(`${cCode}${emo}`);
+        }
+        if (!imgUrls.length && tagCodes.length) {
+          for (const full of tagCodes) {
+            if (renderedCodes.has(full)) continue;
+            const img = document.createElement("img");
+            img.className = "inline-expr";
+            img.src = imgUrl(full);
+            img.alt = full;
+            attachImgFallback(img, full.slice(0, 3), "1");
+            bubble.appendChild(img);
+            renderedCodes.add(full);
+          }
+        }
+
+        const cleanLines = norm
+          .replace(/!\[[^\]]*\]\([^)]+\)/g, "")
+          .replace(/\[[A-Z]{2,3}[1-9]\]/g, "")
+          .split("\n")
+          .map(l => l.trim())
+          .filter(Boolean);
+
+        for (const line of cleanLines) {
+          const dlg = line.match(/^["“]?([^"\n|]+?)\s*\*\*\|?\*\*\s*(.+?)["”]?$/);
+          if (dlg) {
+            const d = document.createElement("div");
+            d.className = "ba-dialogue";
+            d.innerHTML = `<span class="ba-speaker">${escapeHtml(dlg[1])}</span><span>${escapeHtml(dlg[2])}</span>`;
+            bubble.appendChild(d);
+          } else {
+            const p = document.createElement("div");
+            p.textContent = line;
+            bubble.appendChild(p);
+          }
+        }
+      }
+
+      row.appendChild(bubble);
+      messagesEl.appendChild(row);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function loadOpening() {
+      messagesEl.innerHTML = "";
+      const hist = getHistory(currentChar);
+      if (!hist.length) {
+        const opening = [
+          ". . . Connecting to Shittim chest . . .",
+          "「시스템 로딩 중 . . . 1 0 0 %」",
+          "「사용자 인증 절차 개시 . . . AUTHORIZED」",
+          "![](https://itimg.kr/52/BA/Z1.webp)",
+          '"아로나 **|** (새근새근) 흠냐아... 우유는 딸기우유로 부탁해요... 우히히."'
+        ].join("\n");
+        appendBubble("assistant", opening, "Z1");
+        livePortrait.src = `${BASE_IMG}Z1.webp`;
+        liveCodeLabel.textContent = "Z1";
+        return;
+      }
+      for (const item of hist) {
+        const t = item.parts?.[0]?.text || "";
+        const m = t.match(/https:\/\/itimg\.kr\/52\/BA\/([A-Z0-9]+)\.webp/) || t.match(/\[([A-Z]{2,3}[1-9])\]/);
+        appendBubble(item.role === "user" ? "user" : "assistant", t, m ? m[1] : `${currentChar}1`);
+      }
+    }
+
+    charSelect.onchange = () => {
+      livePortrait.dataset.custom = "1";
+      setPortrait(charSelect.value, "1");
+      loadOpening();
+    };
+    modeSelect.onchange = () => localStorage.setItem("ba_role_mode", modeSelect.value);
+    document.getElementById("saveKeyBtn").onclick = () => {
+      localStorage.setItem("ba_gemini_key", apiKeyInput.value.trim());
+      alert("API 키가 저장되었습니다.");
+    };
+    document.getElementById("personaBtn").onclick = () => {
+      personaInput.value = getPersona();
+      personaDialog.showModal();
+    };
+    document.getElementById("closePersonaBtn").onclick = () => personaDialog.close();
+    document.getElementById("savePersonaBtn").onclick = () => {
+      localStorage.setItem("ba_persona", personaInput.value.trim());
+      personaDialog.close();
+    };
+    document.getElementById("clearBtn").onclick = () => {
+      localStorage.removeItem(`ba_hist_${currentChar}`);
+      livePortrait.dataset.custom = "";
+      loadOpening();
+    };
+
+    promptInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        chatForm.requestSubmit();
+      }
+    });
+
+    chatForm.onsubmit = async (e) => {
+      e.preventDefault();
+      const text = promptInput.value.trim();
+      if (!text) return;
+      promptInput.value = "";
+
+      const hist = getHistory(currentChar);
+      appendBubble("user", text, `${currentChar}1`);
+      hist.push({ role: "user", parts: [{ text }] });
+
+      const key = apiKeyInput.value.trim();
+      if (!key) {
+        appendBubble("assistant", "아로나 **|** 상단에 Gemini API Key를 먼저 저장해줘!", `${currentChar}3`);
+        return;
+      }
+
+      const recentCtx = `${hist.slice(-4).map(x => x.parts?.[0]?.text || "").join(" ")} ${text}`;
+      const lore = selectLorebooks(recentCtx);
+      const modeLabel = modeSelect.value === "student" ? "학생" : modeSelect.value === "npc" ? "NPC/별개 소속" : "선생";
+      const sys = [
+        `너는 블루 아카이브 멀티 캐릭터 RP 진행자다. 중심 캐릭터는 ${charName(currentChar)}(${currentChar}).`,
+        `유저 역할 모드: ${modeLabel}. 페르소나: ${getPersona()}`,
+        `출력 규칙: 대사는 "이름 **|** 대사", 스프라이트는 ![](https://itimg.kr/52/BA/{코드}{1-9}.webp) 사용.`,
+        `커뮤/모모톡 요청 시에는 대사·지문 없이 표만 단독 출력.`,
+        currentEncounter ? `[현장] ${currentEncounter.label} / 동석: ${currentEncounter.members.join(", ")}` : "",
+        lore ? `[활성 로어북]\n${lore}` : ""
+      ].filter(Boolean).join("\n");
+
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${modelSelect.value}:generateContent?key=${encodeURIComponent(key)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: sys }] },
+              contents: hist
+            })
+          }
+        );
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error?.message || "요청 실패");
+        const reply = data.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "응답이 비어있어.";
+        hist.push({ role: "model", parts: [{ text: reply }] });
+        saveHistory(currentChar, hist);
+
+        const imgMatch = reply.match(/https:\/\/itimg\.kr\/52\/BA\/([A-Z0-9]+?)[1-9]\.webp/);
+        const lastCode = imgMatch ? imgMatch[1] : currentChar;
+        livePortrait.dataset.custom = "1";
+        setPortrait(lastCode, "1");
+        appendBubble("assistant", reply, `${lastCode}1`);
+      } catch (err) {
+        appendBubble("assistant", `시스템 **|** 오류: ${err.message}`, `${currentChar}5`);
+      }
+    };
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.hidden = false;
+    });
+    installBtn.onclick = async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBtn.hidden = true;
+    };
+
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
+
+    loadOpening();
+  </script>
+</body>
+</html>
