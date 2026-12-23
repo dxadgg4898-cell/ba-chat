@@ -269,9 +269,9 @@
       bubble.className = "bubble";
       if (role === "assistant") {
         const fallbackChar = (code || "MKA").slice(0, 3);
-        const cleaned = String(text || "")
-          .replace(/\[(?:[A-Z]{3})?상황코드:\s*([1-9])\]/g, `[${fallbackChar}$1]`)
-          .replace(/상황코드:\s*/g, "");
+const cleaned = String(text || "")
+  .replace(/\[(?:([A-Z]{3})\s*)?상황코드\s*:?\s*([1-9])\]/g, (_, ch, num) => `[${ch || fallbackChar}${num}]`)
+  .replace(/상황코드\s*:?\s*:?\s*[1-9]?/g, "");
         const re = /\[([A-Z]{3}[1-9])\]/g;
         let last = 0, m, lastCode = "";
         while ((m = re.exec(cleaned)) !== null) {
@@ -281,8 +281,13 @@
           img.className = "inline-expr";
           img.src = imgUrl(m[1]);
           img.alt = m[1];
-          img.onerror = () => { img.style.display = "none"; };
-          bubble.appendChild(img);
+          img.onerror = () => {
+  if (!img.dataset.fallbackTried) {
+    img.dataset.fallbackTried = "1";
+    img.src = imgUrl(`${m[1].slice(0, 3)}2`);
+  } else {
+    img.style.display = "none";
+  }
           lastCode = m[1];
           last = re.lastIndex;
         }
