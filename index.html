@@ -181,6 +181,12 @@
       <div class="hint" id="liveCodeLabel">MKA2</div>
       <select id="charSelect"></select>
       <div class="expr-grid" id="exprGrid"></div>
+      <div id="encounterBar" class="encounter-bar">
+          <select id="regionSelect" aria-label="학원/구역 선택"></select>
+          <select id="locationSelect" aria-label="세부 장소 선택"></select>
+          <button id="rerollEncounterBtn" type="button">자리 다시 잡기</button>
+          <span id="encounterStatus" class="encounter-status"></span>
+        </div>
     </aside>
 
     <section class="chat-wrap">
@@ -356,7 +362,188 @@ const cleaned = String(text || "")
     }
 
     charSelect.onchange = () => loadCharacterChat(charSelect.value);
+const KIVOTOS_REGIONS = {
+  trinity: {
+    label: "트리니티 종합학원",
+    pool: ["MKA", "NGS", "SEI", "TSR", "HSM", "KHS"],
+    visitorChance: 0.15,
+    visitors: ["PLN", "MYK"],
+    locations: {
+      teaparty: { name: "티파티실", guaranteed: ["NGS", "SEI", "MKA"], mood: "홍차 향, 격식과 장난기가 공존하는 티타임" },
+      courtyard: { name: "교정·복도", guaranteed: [], mood: "햇살이 비치는 산책과 우연한 마주침" },
+      justice: { name: "정의실현부 집무실", guaranteed: ["TSR", "HSM"], mood: "규율과 긴장감이 감도는 브리핑" },
+      library: { name: "대도서관", guaranteed: [], mood: "조용한 열람실과 낮게 오가는 대화" }
+    }
+  },
+  gehenna: {
+    label: "게헨나 학원",
+    pool: ["HNA", "ARO", "MTS", "KRS", "FK", "IRH"],
+    visitorChance: 0.15,
+    visitors: ["PLN"],
+    locations: {
+      prefect: { name: "선도부실", guaranteed: ["HNA"], mood: "서류 더미와 단속 보고가 오가는 현장" },
+      gourmet: { name: "급식부·조리실", guaranteed: ["IRH"], mood: "화력과 식재료 냄새가 가득한 공간" },
+      backalley: { name: "구시가지 골목", guaranteed: ["ARO"], mood: "시끌벅적한 협상과 돌발 변수" },
+      onsen: { name: "온천지구", guaranteed: [], mood: "김이 오르는 휴식과 엉뚱한 계획" }
+    }
+  },
+  millennium: {
+    label: "밀레니엄 사이언스 스쿨",
+    pool: ["RIO", "YUK", "NOA", "NRU", "KRN", "AKN"],
+    visitorChance: 0.15,
+    visitors: ["PLN"],
+    locations: {
+      seminar: { name: "세미나 회의실", guaranteed: ["RIO", "NOA", "YUK"], mood: "예산안·청사진·냉정한 검토가 오가는 자리" },
+      cnc: { name: "C&C 대기실", guaranteed: ["NRU", "KRN", "AKN"], mood: "임무 대기 중의 여유와 프로 의식" },
+      veritas: { name: "베리타스 서버실", guaranteed: [], mood: "모니터 불빛과 새벽 감성의 해킹/분석" },
+      lab: { name: "실험동", guaranteed: [], mood: "장비 소음과 예측 불허의 테스트" }
+    }
+  },
+  abydos: {
+    label: "아비도스 고등학교",
+    pool: ["HSH", "SRK", "NNM", "AYN", "SRK2"],
+    visitorChance: 0.15,
+    visitors: ["PLN"],
+    locations: {
+      committee: { name: "대책위원회실", guaranteed: ["HSH", "SRK"], mood: "부채 해결 회의와 나른한 오후" },
+      desert: { name: "사막 외곽", guaranteed: [], mood: "열풍, 정찰, 의외의 캠핑 감성" },
+      rooftop: { name: "폐교 옥상", guaranteed: [], mood: "바람 소리 속에서 나누는 속내" }
+    }
+  },
+  schale_du: {
+    label: "샬레 · D.U. 행정지구",
+    pool: ["PLN", "AR", "MKA", "HNA", "RIO", "MYK"],
+    visitorChance: 0.25,
+    visitors: ["MKA", "NGS", "RIO", "MYK"],
+    locations: {
+      office: { name: "샬레 집무실", guaranteed: ["PLN"], mood: "결재·보고·방문 학생의 기습이 섞인 일상" },
+      briefing: { name: "연방 브리핑룸", guaranteed: [], mood: "공식 회의와 현안 조율" },
+      plaza: { name: "D.U. 광장·상점가", guaranteed: [], mood: "퇴근길 인파와 가벼운 장보기" }
+    }
+  },
+  srt: {
+    label: "SRT 특수학원",
+    pool: ["MYK", "MKA2", "MKI", "SKR"],
+    visitorChance: 0.1,
+    visitors: ["PLN"],
+    locations: {
+      hideout: { name: "RABBIT 소대 은신처", guaranteed: ["MYK"], mood: "생존 본능과 컵라면·야전 감각" },
+      training: { name: "전술 훈련장", guaranteed: [], mood: "실전 기동과 무전 체크" }
+    }
+  },
+  valkyrie: {
+    label: "발키리 경찰학교",
+    pool: ["KRN", "FUB", "KRG"],
+    visitorChance: 0.1,
+    visitors: ["PLN"],
+    locations: {
+      station: { name: "생활안전국·파출소", guaranteed: [], mood: "민원 처리와 순찰 교대" },
+      patrol: { name: "시가지 검문소", guaranteed: [], mood: "도로 통제와 긴급 출동" }
+    }
+  },
+  arius: {
+    label: "아리우스 분교",
+    pool: ["SR", "MSK", "HR", "AT"],
+    visitorChance: 0.05,
+    visitors: ["MKA"],
+    locations: {
+      ruins: { name: "폐허 성당·외곽", guaranteed: [], mood: "잔해, 경계심, 조심스러운 화해의 여지" }
+    }
+  },
+  redwinter: {
+    label: "붉은겨울 연방학원",
+    pool: ["CHR", "TM", "MRN"],
+    visitorChance: 0.1,
+    visitors: ["PLN"],
+    locations: {
+      council: { name: "학생회 청사", guaranteed: [], mood: "숙청·개편·선전전이 오가는 소란" },
+      bakery: { name: "227호 특별반·제과실", guaranteed: [], mood: "설원과 따뜻한 빵 냄새" }
+    }
+  },
+  shanhaijing: {
+    label: "산해경 고급중학교",
+    pool: ["KIS", "RYU", "MNO"],
+    visitorChance: 0.1,
+    visitors: ["PLN"],
+    locations: {
+      teahouse: { name: "현룡문·다관", guaranteed: [], mood: "계략, 차 한 잔, 느긋한 관망" },
+      market: { name: "야시장 골목", guaranteed: [], mood: "등불과 향신료, 정보 거래" }
+    }
+  },
+  hyakkiyako: {
+    label: "백귀야행 연합학원",
+    pool: ["KUK", "NNA", "IZN", "MCH"],
+    visitorChance: 0.1,
+    visitors: ["PLN"],
+    locations: {
+      festival: { name: "축제 거리·노점", guaranteed: [], mood: "가면과 등불, 괴담과 유쾌함" },
+      shrine: { name: "음양부·경내", guaranteed: [], mood: "정적과 주술적 분위기" }
+    }
+  }
+};
 
+function shuffleArr(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function pickEncounter(regionKey, locKey) {
+  const region = KIVOTOS_REGIONS[regionKey];
+  if (!region) return { members: [], mood: "", label: "" };
+
+  const locKeys = Object.keys(region.locations);
+  const resolvedLocKey = locKey === "__RANDOM__"
+    ? locKeys[Math.floor(Math.random() * locKeys.length)]
+    : locKey;
+  const loc = region.locations[resolvedLocKey] || region.locations[locKeys[0]];
+
+  // 1~3명 랜덤 확정
+  const targetCount = Math.floor(Math.random() * 3) + 1;
+  const chosen = [];
+
+  for (const id of shuffleArr(loc.guaranteed || [])) {
+    if (chosen.length < targetCount && !chosen.includes(id)) chosen.push(id);
+  }
+
+  // 마지막 1자리에 낮은 확률로 외부 방문자 섞기
+  if (chosen.length < targetCount && Math.random() < (region.visitorChance || 0)) {
+    for (const id of shuffleArr(region.visitors || [])) {
+      if (!chosen.includes(id)) {
+        chosen.push(id);
+        break;
+      }
+    }
+  }
+
+  for (const id of shuffleArr(region.pool || [])) {
+    if (chosen.length < targetCount && !chosen.includes(id)) chosen.push(id);
+  }
+
+  return {
+    regionKey,
+    locKey: resolvedLocKey,
+    label: `${region.label} · ${loc.name}`,
+    mood: loc.mood,
+    members: chosen
+  };
+}
+
+function buildEncounterPrompt(encounter) {
+  const roster = encounter.members.join(", ");
+  return [
+    `[세계관] 키보토스 (헤일로·총기 상식 적용, 사용자는 샬레의 선생님)`,
+    `[현재 장소] ${encounter.label}`,
+    `[현장 분위기] ${encounter.mood}`,
+    `[현재 동석 인원 (1~3명)] ${roster}`,
+    `- 위 명단에 없는 학생은 이 장면에 개입하거나 대사를 치지 않는다.`,
+    `- 1명이면 1:1/독백, 2~3명이면 서로 반응하며 자연스럽게 얽힌다.`,
+    `- 표정 태그를 쓸 때는 동석 인원 코드만 사용한다.`
+  ].join("\n");
+}
     document.getElementById("saveKeyBtn").onclick = () => {
       localStorage.setItem("ba_gemini_key", apiKeyInput.value.trim());
       alert("API 키가 저장되었습니다.");
@@ -401,7 +588,10 @@ const cleaned = String(text || "")
       const sys = `너는 블루 아카이브의 '${charName(currentChar)}'(${currentChar})다.
 상대 페르소나: ${getPersona()}
 규칙: 감정/상황이 바뀔 때마다 [${currentChar}상황코드] 태그를 넣어라. (1=기본,2=미소,3=당황,4=놀람,5=짜증,6=어두움,7=진지,8=잠자는,9=슬픔)`;
-
+const worldBlock = (typeof currentEncounter !== "undefined" && currentEncounter)
+        ? `\n\n${buildEncounterPrompt(currentEncounter)}`
+        : "";
+      const finalSys = `${sys}${worldBlock}`;
       try {
         const res = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${modelSelect.value}:generateContent?key=${encodeURIComponent(key)}`,
@@ -409,7 +599,7 @@ const cleaned = String(text || "")
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              systemInstruction: { parts: [{ text: sys }] },
+              systemInstruction: { parts: [{ text: finalSys }] },
               contents: hist
             })
           }
