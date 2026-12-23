@@ -104,13 +104,31 @@
       font-size: 14px;
     }
     .msg.user .bubble { background: #233554; border-color: #395585; }
+    .msg.assistant {
+      width: 100%;
+      max-width: 560px;
+    }
+    .msg.assistant .bubble {
+      flex: 1;
+      min-width: 0;
+    }
     .inline-expr {
       display: block;
-      width: 132px;
-      max-width: 100%;
-      border-radius: 10px;
-      margin: 8px 0;
+      width: 100%;
+      max-width: 440px;
+      max-height: 320px;
+      height: auto;
+      object-fit: cover;
+      object-position: center 18%;
+      border-radius: 12px;
+      margin: 10px auto;
       border: 1px solid var(--border);
+      background: var(--panel-2);
+    }
+    @media (max-width: 780px) {
+      .msg.assistant img.avatar {
+        display: none;
+      }
     }
     .composer {
       border-top: 1px solid var(--border);
@@ -273,7 +291,7 @@ const cleaned = String(text || "")
   .replace(/\[(?:([A-Z]{3})\s*)?상황코드\s*:?\s*([1-9])\]/g, (_, ch, num) => `[${ch || fallbackChar}${num}]`)
   .replace(/상황코드\s*:?\s*:?\s*[1-9]?/g, "");
         const re = /\[([A-Z]{3}[1-9])\]/g;
-        let last = 0, m, lastCode = "";
+        let last = 0, m, lastCode = "", hasInlineImg = false;
         while ((m = re.exec(cleaned)) !== null) {
           const part = cleaned.slice(last, m.index).trim();
           if (part) bubble.append(part + "\n");
@@ -281,14 +299,37 @@ const cleaned = String(text || "")
           img.className = "inline-expr";
           img.src = imgUrl(m[1]);
           img.alt = m[1];
-         img.onerror = () => {
-  if (!img.dataset.fallbackTried) {
-    img.dataset.fallbackTried = "1";
-    img.src = imgUrl(`${m[1].slice(0, 3)}2`);
-  } else {
-    img.style.display = "none";
-  }
-};
+          img.onerror = () => {
+            if (!img.dataset.fallbackTried) {
+              img.dataset.fallbackTried = "1";
+              img.src = imgUrl(`${m[1].slice(0, 3)}2`);
+            } else {
+              img.style.display = "none";
+            }
+          };
+          bubble.appendChild(img);
+          hasInlineImg = true;
+          lastCode = m[1];
+          last = re.lastIndex;
+        }
+        const tail = cleaned.slice(last).trim();
+        if (!hasInlineImg) {
+          const fallbackImg = document.createElement("img");
+          const fallbackCode = code || `${fallbackChar}2`;
+          fallbackImg.className = "inline-expr";
+          fallbackImg.src = imgUrl(fallbackCode);
+          fallbackImg.alt = fallbackCode;
+          fallbackImg.onerror = () => {
+            if (!fallbackImg.dataset.fallbackTried) {
+              fallbackImg.dataset.fallbackTried = "1";
+              fallbackImg.src = imgUrl(`${fallbackChar}2`);
+            } else {
+              fallbackImg.style.display = "none";
+            }
+          };
+          bubble.prepend(fallbackImg);
+        }
+        if (tail) bubble.append(tail);
           lastCode = m[1];
           last = re.lastIndex;
         }
