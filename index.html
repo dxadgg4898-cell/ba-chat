@@ -281,13 +281,14 @@ const cleaned = String(text || "")
           img.className = "inline-expr";
           img.src = imgUrl(m[1]);
           img.alt = m[1];
-          img.onerror = () => {
+         img.onerror = () => {
   if (!img.dataset.fallbackTried) {
     img.dataset.fallbackTried = "1";
     img.src = imgUrl(`${m[1].slice(0, 3)}2`);
   } else {
     img.style.display = "none";
   }
+};
           lastCode = m[1];
           last = re.lastIndex;
         }
