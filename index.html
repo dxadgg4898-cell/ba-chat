@@ -234,6 +234,12 @@
       ["히나","HNA"],["아루","ARU"],["토키","TKI"],["사오리","SOR"],["미야코","MYK"],["키사키","KKI"],
       ["에리(와일드헌트)","ERI"],["코쿠리코","KKR"],["슈로","SHR"],["아인","EIN"],["소프","SOF"],["오르","OHR"]
     ];
+    const NAME_TO_CODE = {
+      아로나: "ARN", 프라나: "PLN", 미카: "MKA", 호시노: "HSN", 시로코: "SRK", 노노미: "NNM",
+      유우카: "YUK", 노아: "NOA", 코유키: "KYK", 리오: "RIO", 나기사: "NGS", 세이아: "SEA",
+      히나: "HNA", 아루: "ARU", 토키: "TKI", 사오리: "SOR", 미야코: "MYK", 키사키: "KKI",
+      에리: "ERI", 코쿠리코: "KKR", 슈로: "SHR", 아인: "EIN", 소프: "SOF", 오르: "OHR"
+    };
     const EXPRS = [
       ["1","기본"],["2","미소"],["3","당황"],["4","놀람"],["5","짜증"],
       ["6","어두움"],["7","진지"],["8","잠자는"],["9","슬픔"]
@@ -328,8 +334,25 @@
     function charName(code) {
       return (CHARS.find(([, c]) => c === code) || ["학생"])[0];
     }
+    function normalizeImgCode(codeOrFull) {
+      const raw = String(codeOrFull || "").trim();
+      if (raw.startsWith("http")) return raw;
+      const clean = raw.replace(/\.webp$/i, "");
+      if (/^[A-Z]{2,3}[1-9]$/.test(clean) || /^Z[1-9]$/.test(clean)) return clean;
+      const lower = clean.toLowerCase();
+      for (const [name, code] of Object.entries(NAME_TO_CODE)) {
+        const eng = code.toLowerCase();
+        if (lower.includes(name) || lower.startsWith(eng)) {
+          const exprMatch = lower.match(/([1-9])(?!.*[1-9])/);
+          return `${code}${exprMatch ? exprMatch[1] : "1"}`;
+        }
+      }
+      return `${currentChar}1`;
+    }
     function imgUrl(codeOrFull) {
-      return codeOrFull.endsWith(".webp") ? codeOrFull : `${BASE_IMG}${codeOrFull}.webp`;
+      if (String(codeOrFull || "").startsWith("http")) return codeOrFull;
+      const normalized = normalizeImgCode(codeOrFull);
+      return `${BASE_IMG}${normalized}.webp`;
     }
     function escapeHtml(s = "") {
       return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
@@ -476,63 +499,53 @@
         bubble.textContent = text;
       } else if (!tryRenderSubUi(text, bubble)) {
         const norm = String(text || "").replace(/\uFFFC/g, "★");
-        const lines = norm.split("\n").map(l => l.trim()).filter(Boolean);
-        let pendingImgCode = null;
+        const tokens = norm
+          .replace(/(!\[[^\]]*\]\([^)]+\)|\[[A-Za-z0-9_]+\])/g, "\n$1\n")
+          .split("\n")
+          .map(l => l.trim())
+          .filter(Boolean);
 
-        const flushImg = (code) => {
-          if (!code) return;
+        let pendingImgCode = null;
+        const flushImg = (imgCode) => {
+          if (!imgCode) return;
+          const resolved = normalizeImgCode(imgCode);
           const img = document.createElement("img");
           img.className = "inline-expr";
-          img.src = imgUrl(code);
-          img.alt = code;
-          attachImgFallback(img, code.slice(0, 3), "1");
+          img.src = imgUrl(resolved);
+          img.alt = resolved;
+          attachImgFallback(img, resolved.slice(0, 3) || currentChar, "1");
           bubble.appendChild(img);
         };
 
-        for (const line of lines) {
-          const mdImg = line.match(/^!\[[^\]]*\]\(https:\/\/itimg\.kr\/52\/BA\/([A-Z0-9]+?)\.webp\)$/);
-          const tagImg = line.match(/^\[([A-Z]{2,3}[1-9])\]$/);
-          const dlg = line.match(/^["“]?([^"\n|]+?)\s*\*\*\|?\*\*\s*(.+?)["”]?$/);
-
+        for (const line of tokens) {
+          const mdImg = line.match(/^!\[[^\]]*\]\(https:\/\/itimg\.kr\/52\/BA\/([A-Za-z0-9_]+?)\.webp\)$/);
+          const tagImg = line.match(/^\[([A-Za-z0-9_]+)\]$/);
           if (mdImg || tagImg) {
             if (pendingImgCode) flushImg(pendingImgCode);
             pendingImgCode = (mdImg || tagImg)[1];
             continue;
           }
 
+          if (pendingImgCode) {
+            flushImg(pendingImgCode);
+            pendingImgCode = null;
+          }
+
+          const pipeDlg = line.match(/^["“]?([^"\n|]+?)\s*\*\*\|?\*\*\s*(.+?)["”]?$/);
+          const spaceDlg = !pipeDlg && line.match(/^(아로나|프라나|미카|호시노|시로코|노노미|유우카|노아|코유키|리오|나기사|세이아|히나|아루|토키|사오리|미야코|키사키|에리|코쿠리코|슈로|아인|소프|오르)\s+(.+)$/);
+          const dlg = pipeDlg || spaceDlg;
+
           if (dlg) {
-            if (pendingImgCode) {
-              flushImg(pendingImgCode);
-              pendingImgCode = null;
-            }
             const d = document.createElement("div");
             d.className = "ba-dialogue";
-            d.innerHTML = `<span class="ba-speaker">${escapeHtml(dlg[1])}</span><span>${escapeHtml(dlg[2])}</span>`;
+            d.innerHTML = `<span class="ba-speaker">${escapeHtml(dlg[1].trim())}</span><span>${escapeHtml(dlg[2].trim())}</span>`;
             bubble.appendChild(d);
-            continue;
-          }
-
-          const inlineImg = line.match(/!\[[^\]]*\]\(https:\/\/itimg\.kr\/52\/BA\/([A-Z0-9]+?)\.webp\)|\[([A-Z]{2,3}[1-9])\]/);
-          const cleanLine = line
-            .replace(/!\[[^\]]*\]\([^)]+\)/g, "")
-            .replace(/\[[A-Z]{2,3}[1-9]\]/g, "")
-            .trim();
-
-          if (inlineImg) {
-            if (pendingImgCode) flushImg(pendingImgCode);
-            pendingImgCode = inlineImg[1] || inlineImg[2];
-          }
-          if (cleanLine) {
-            if (pendingImgCode && !inlineImg) {
-              flushImg(pendingImgCode);
-              pendingImgCode = null;
-            }
+          } else {
             const p = document.createElement("div");
-            p.textContent = cleanLine;
+            p.textContent = line;
             bubble.appendChild(p);
           }
         }
-
         if (pendingImgCode) flushImg(pendingImgCode);
       }
 
@@ -559,8 +572,9 @@
       }
       for (const item of hist) {
         const t = item.parts?.[0]?.text || "";
-        const m = t.match(/https:\/\/itimg\.kr\/52\/BA\/([A-Z0-9]+)\.webp/) || t.match(/\[([A-Z]{2,3}[1-9])\]/);
-        appendBubble(item.role === "user" ? "user" : "assistant", t, m ? m[1] : `${currentChar}1`);
+        const m = t.match(/https:\/\/itimg\.kr\/52\/BA\/([A-Za-z0-9_]+)\.webp/) || t.match(/\[([A-Za-z0-9_]+)\]/);
+        const resolved = m ? normalizeImgCode(m[1]) : `${currentChar}1`;
+        appendBubble(item.role === "user" ? "user" : "assistant", t, resolved);
       }
     }
 
@@ -618,7 +632,7 @@
       const sys = [
         `너는 블루 아카이브 멀티 캐릭터 RP 진행자다. 중심 캐릭터는 ${charName(currentChar)}(${currentChar}).`,
         `유저 역할 모드: ${modeLabel}. 페르소나: ${getPersona()}`,
-        `출력 규칙: 대사는 "이름 **|** 대사", 스프라이트는 ![](https://itimg.kr/52/BA/{코드}{1-9}.webp) 사용.`,
+        `출력 규칙: 대사는 "이름 **|** 대사", 스프라이트는 반드시 줄바꿈을 두고 ![](https://itimg.kr/52/BA/{대문자코드}{1-9}.webp) 사용(예: ARN1, MKA2). 소문자나 언더스코어 금지.`,
         `커뮤/모모톡 요청 시에는 대사·지문 없이 표만 단독 출력.`,
         currentEncounter ? `[현장] ${currentEncounter.label} / 동석: ${currentEncounter.members.join(", ")}` : "",
         lore ? `[활성 로어북]\n${lore}` : ""
@@ -642,8 +656,8 @@
         hist.push({ role: "model", parts: [{ text: reply }] });
         saveHistory(currentChar, hist);
 
-        const imgMatch = reply.match(/https:\/\/itimg\.kr\/52\/BA\/([A-Z0-9]+?)[1-9]\.webp/);
-        const lastCode = imgMatch ? imgMatch[1] : currentChar;
+        const imgMatch = reply.match(/https:\/\/itimg\.kr\/52\/BA\/([A-Za-z0-9_]+?)\.webp/);
+        const lastCode = imgMatch ? normalizeImgCode(imgMatch[1]).slice(0, 3) : currentChar;
         livePortrait.dataset.custom = "1";
         setPortrait(lastCode, "1");
         appendBubble("assistant", reply, `${lastCode}1`);
