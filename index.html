@@ -475,54 +475,66 @@
       if (role === "user") {
         bubble.textContent = text;
       } else if (!tryRenderSubUi(text, bubble)) {
-        const norm = String(text || "").replace(/\uFFFC/g, "★");
-        const imgUrls = [...norm.matchAll(/!\[[^\]]*\]\((https:\/\/itimg\.kr\/52\/BA\/([A-Z0-9]+?)([1-9])\.webp)\)/g)];
-        const tagCodes = [...norm.matchAll(/\[([A-Z]{2,3}[1-9])\]/g)].map(m => m[1]);
-        const renderedCodes = new Set();
+      const norm = String(text || "").replace(/\uFFFC/g, "★");
+        const lines = norm.split("\n").map(l => l.trim()).filter(Boolean);
+        let pendingImgCode = null;
 
-        for (const [, url, cCode, emo] of imgUrls) {
+        const flushImg = (code) => {
+          if (!code) return;
           const img = document.createElement("img");
           img.className = "inline-expr";
-          img.src = url;
-          img.alt = `${cCode}${emo}`;
-          attachImgFallback(img, cCode, "1");
+          img.src = imgUrl(code);
+          img.alt = code;
+          attachImgFallback(img, code.slice(0, 3), "1");
           bubble.appendChild(img);
-          renderedCodes.add(`${cCode}${emo}`);
-        }
-        if (!imgUrls.length && tagCodes.length) {
-          for (const full of tagCodes) {
-            if (renderedCodes.has(full)) continue;
-            const img = document.createElement("img");
-            img.className = "inline-expr";
-            img.src = imgUrl(full);
-            img.alt = full;
-            attachImgFallback(img, full.slice(0, 3), "1");
-            bubble.appendChild(img);
-            renderedCodes.add(full);
-          }
-        }
+        };
 
-        const cleanLines = norm
-          .replace(/!\[[^\]]*\]\([^)]+\)/g, "")
-          .replace(/\[[A-Z]{2,3}[1-9]\]/g, "")
-          .split("\n")
-          .map(l => l.trim())
-          .filter(Boolean);
-
-        for (const line of cleanLines) {
+        for (const line of lines) {
+          const mdImg = line.match(/^!\[[^\]]*\]\(https:\/\/itimg\.kr\/52\/BA\/([A-Z0-9]+?)\.webp\)$/);
+          const tagImg = line.match(/^\[([A-Z]{2,3}[1-9])\]$/);
           const dlg = line.match(/^["“]?([^"\n|]+?)\s*\*\*\|?\*\*\s*(.+?)["”]?$/);
+
+          if (mdImg || tagImg) {
+            if (pendingImgCode) flushImg(pendingImgCode);
+            pendingImgCode = (mdImg || tagImg)[1];
+            continue;
+          }
+
           if (dlg) {
+            if (pendingImgCode) {
+              flushImg(pendingImgCode);
+              pendingImgCode = null;
+            }
             const d = document.createElement("div");
             d.className = "ba-dialogue";
             d.innerHTML = `<span class="ba-speaker">${escapeHtml(dlg[1])}</span><span>${escapeHtml(dlg[2])}</span>`;
             bubble.appendChild(d);
-          } else {
+            continue;
+          }
+
+          const inlineImg = line.match(/!\[[^\]]*\]\(https:\/\/itimg\.kr\/52\/BA\/([A-Z0-9]+?)\.webp\)|\[([A-Z]{2,3}[1-9])\]/);
+          const cleanLine = line
+            .replace(/!\[[^\]]*\]\([^)]+\)/g, "")
+            .replace(/\[[A-Z]{2,3}[1-9]\]/g, "")
+            .trim();
+
+          if (inlineImg) {
+            if (pendingImgCode) flushImg(pendingImgCode);
+            pendingImgCode = inlineImg[1] || inlineImg[2];
+          }
+          if (cleanLine) {
+            if (pendingImgCode && !inlineImg) {
+              flushImg(pendingImgCode);
+              pendingImgCode = null;
+            }
             const p = document.createElement("div");
-            p.textContent = line;
+            p.textContent = cleanLine;
             bubble.appendChild(p);
           }
         }
-      }
+
+        if (pendingImgCode) flushImg(pendingImgCode);
+          
 
       row.appendChild(bubble);
       messagesEl.appendChild(row);
