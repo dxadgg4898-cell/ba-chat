@@ -329,8 +329,6 @@ const cleaned = String(text || "")
           };
           bubble.prepend(fallbackImg);
         }
-        const tail = cleaned.slice(last).trim();
-        if (tail) bubble.append(tail);
         if (lastCode) {
           setPortrait(lastCode.slice(0, 3), lastCode.slice(3));
       }
