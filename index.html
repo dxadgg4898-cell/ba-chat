@@ -633,7 +633,12 @@
       const mode = modeSelect.value;
       const persona = getPersona().trim();
       const sceneNote = getSceneNote().trim();
-
+const aiOsRule = [
+      "[캐릭터 정체성 고정]",
+      "- 아로나(ARN)와 프라나(PLN)는 싯딤의 상자(Shittim Chest) 내부에 거주하는 AI/OS이며 물리적 실체가 없다.",
+      "- 별도 IF/가상 설정이 없는 한 싯딤의 상자 밖에서 실체 있는 학생처럼 걸어 다니거나 직접 접촉하는 묘사를 하지 말 것.",
+      "- NPC/별개 모드에서도 싯딤의 상자·시스템·통신/홀로그램 경유라는 정체성은 유지할 것."
+    ].join("\n");
       const modeBlock = mode === "npc"
         ? [
             "모드: NPC/별개 모드 (최우선).",
@@ -648,6 +653,7 @@
       const sys = [
         "너는 블루 아카이브 멀티 캐릭터 RP 진행자다.",
         modeBlock,
+        aiOsRule,
         persona ? `[유저 페르소나]\n${persona}` : "",
         sceneNote ? `[장면/세계관 지침]\n${sceneNote}` : "",
         `출력 규칙: 대사는 "이름 **|** 대사", 스프라이트는 반드시 줄바꿈을 두고 ![](https://itimg.kr/52/BA/{대문자코드}{1-9}.webp) 사용(예: ARN1, MKA2). 소문자나 언더스코어 금지.`,
