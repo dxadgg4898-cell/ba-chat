@@ -219,7 +219,10 @@
 
   <dialog id="personaDialog">
     <h3 style="margin-top:0;">역할 / 페르소나 설정</h3>
-    <textarea id="personaInput" rows="5" style="width:100%;" placeholder="예: 구호기사단 소속 이리에. 선생님과는 별개의 인물."></textarea>
+    <label class="hint" for="personaInput">유저(플레이어) 페르소나</label>
+    <textarea id="personaInput" rows="4" style="width:100%; margin-top:4px;" placeholder="예: 5살 미카 외형의 도플갱어. 등장인물들은 이를 신기해하거나 경계한다."></textarea>
+    <label class="hint" for="sceneNoteInput" style="display:block; margin-top:10px;">장면 / 세계관 지침 (선택, NPC/별개 모드에서 특히 중요)</label>
+    <textarea id="sceneNoteInput" rows="3" style="width:100%; margin-top:4px;" placeholder="예: 샬레·선생님 설정 배제. 구호기사단 주변에서 벌어지는 사건 중심."></textarea>
     <div class="modal-actions">
       <button type="button" id="closePersonaBtn">취소</button>
       <button type="button" class="primary" id="savePersonaBtn">저장</button>
@@ -313,6 +316,11 @@
     const promptInput = document.getElementById("promptInput");
     const personaDialog = document.getElementById("personaDialog");
     const personaInput = document.getElementById("personaInput");
+    const sceneNoteInput = document.getElementById("sceneNoteInput");
+
+    function getSceneNote() {
+      return localStorage.getItem("ba_scene_note") || "";
+    }
     const installBtn = document.getElementById("installBtn");
 
     apiKeyInput.value = localStorage.getItem("ba_gemini_key") || "";
@@ -588,13 +596,15 @@
       localStorage.setItem("ba_gemini_key", apiKeyInput.value.trim());
       alert("API 키가 저장되었습니다.");
     };
-    document.getElementById("personaBtn").onclick = () => {
-      personaInput.value = getPersona();
-      personaDialog.showModal();
-    };
+   document.getElementById("personaBtn").onclick = () => {
+    personaInput.value = getPersona();
+    if (sceneNoteInput) sceneNoteInput.value = getSceneNote();
+    personaDialog.showModal();
+  };
     document.getElementById("closePersonaBtn").onclick = () => personaDialog.close();
     document.getElementById("savePersonaBtn").onclick = () => {
       localStorage.setItem("ba_persona", personaInput.value.trim());
+      if (sceneNoteInput) localStorage.setItem("ba_scene_note", sceneNoteInput.value.trim());
       personaDialog.close();
     };
     document.getElementById("clearBtn").onclick = () => {
@@ -602,14 +612,6 @@
       livePortrait.dataset.custom = "";
       loadOpening();
     };
-
-    promptInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        chatForm.requestSubmit();
-      }
-    });
-
     chatForm.onsubmit = async (e) => {
       e.preventDefault();
       const text = promptInput.value.trim();
@@ -628,12 +630,28 @@
 
       const recentCtx = `${hist.slice(-4).map(x => x.parts?.[0]?.text || "").join(" ")} ${text}`;
       const lore = selectLorebooks(recentCtx);
-      const modeLabel = modeSelect.value === "student" ? "학생" : modeSelect.value === "npc" ? "NPC/별개 소속" : "선생";
+      const mode = modeSelect.value;
+      const persona = getPersona().trim();
+      const sceneNote = getSceneNote().trim();
+
+      const modeBlock = mode === "npc"
+        ? [
+            "모드: NPC/별개 모드 (최우선).",
+            "- 샬레, 선생님, 아로나 중심 세계관에 억지로 맞추지 말 것.",
+            "- [유저 페르소나]를 절대 기준으로 삼아 주변 인물들이 반응하게 할 것.",
+            "- 등장인물은 [현장] 동석 및 맥락에 맞춰 유연하게 교차 등장시킬 것."
+          ].join("\n")
+        : mode === "student"
+          ? `모드: 학생 모드. 중심 캐릭터는 ${charName(currentChar)}(${currentChar}).`
+          : `모드: 선생 모드. 중심 캐릭터는 ${charName(currentChar)}(${currentChar}).`;
+
       const sys = [
-        `너는 블루 아카이브 멀티 캐릭터 RP 진행자다. 중심 캐릭터는 ${charName(currentChar)}(${currentChar}).`,
-        `유저 역할 모드: ${modeLabel}. 페르소나: ${getPersona()}`,
+        "너는 블루 아카이브 멀티 캐릭터 RP 진행자다.",
+        modeBlock,
+        persona ? `[유저 페르소나]\n${persona}` : "",
+        sceneNote ? `[장면/세계관 지침]\n${sceneNote}` : "",
         `출력 규칙: 대사는 "이름 **|** 대사", 스프라이트는 반드시 줄바꿈을 두고 ![](https://itimg.kr/52/BA/{대문자코드}{1-9}.webp) 사용(예: ARN1, MKA2). 소문자나 언더스코어 금지.`,
-        `커뮤/모모톡 요청 시에는 대사·지문 없이 표만 단독 출력.`,
+        "커뮤/모모톡 요청 시에는 대사·지문 없이 표만 단독 출력.",
         currentEncounter ? `[현장] ${currentEncounter.label} / 동석: ${currentEncounter.members.join(", ")}` : "",
         lore ? `[활성 로어북]\n${lore}` : ""
       ].filter(Boolean).join("\n");
